@@ -10,6 +10,7 @@ var app = Vue.createApp({
                     helpText : "Loading ...",
                     reconnecting : true,
                     working : false,
+                    session_refreshing : false,
                     first_load_done : false,          //true after software is loaded for the first time
                     sessionID : {{session.id}},
                     session : {
@@ -74,13 +75,20 @@ var app = Vue.createApp({
                     editPeriodModal : null,
                     importParametersModal : null,
                     parameterSetModal : null,
+                    confirm_modal_title : "",
+                    confirm_modal_message : "",
+                    confirm_modal_confirm_text : "Confirm",
+                    confirm_modal_confirm_class : "btn-outline-primary",
+                    confirm_modal_callback : null,
+                    confirm_modal_is_open : false,
                 }},
     methods: {
 
         /** fire when websocket connects to server
         */
         handleSocketConnected(){            
-            app.sendGetSession();
+            app.closeConfirmModal();
+            app.session_refreshing = true;
             app.sendGetSession();
         },
 
@@ -177,6 +185,7 @@ var app = Vue.createApp({
         takeGetSession(messageData){
             
             app.session = messageData.session;
+            app.session_refreshing = false;
 
             if(app.session.started)
             {
@@ -240,6 +249,8 @@ var app = Vue.createApp({
         /** send winsock request to get session info
         */
         sendGetSession(){
+            app.closeConfirmModal();
+            app.session_refreshing = true;
             app.sendMessage("get_session",{"sessionID" : app.sessionID});
         },
 
@@ -281,6 +292,7 @@ var app = Vue.createApp({
         {%include "staff/staff_session/input_card.js"%}
         {%include "staff/staff_session/replay_card.js"%}
         {%include "js/help_doc.js"%}
+        {%include "js/confirm_modal.js"%}
         
         /** clear form error messages
         */
@@ -342,7 +354,12 @@ var app = Vue.createApp({
     },
 
     mounted(){
-
+        var confirmModalEl = document.getElementById('confirmModal');
+        if (confirmModalEl) {
+            confirmModalEl.addEventListener('hidden.bs.modal', () => {
+                this.hideConfirmModal();
+            });
+        }
     },
 
 }).mount('#app');

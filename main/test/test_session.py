@@ -6,8 +6,11 @@ from decimal import Decimal
 import logging
 
 from unittest import main
-from django.test import TestCase
+from asgiref.sync import async_to_sync
+from django.contrib.auth.models import User
+from django.test import TestCase, override_settings
 
+from main.consumers.staff_home_consumer import create_new_session, delete_session
 from main.consumers.staff_session_consumer import take_submit_bid_offer
 
 import main
@@ -154,3 +157,45 @@ class TestSession(TestCase):
         self.assertEqual(s1.get_total_profit(),  '$3.10')
         self.assertEqual(s3.get_total_profit(),  '$2.00')
 
+    def test_delete_session_respects_locked(self):
+        '''
+        test delete_session blocks deleting locked sessions and allows deleting unlocked sessions
+        '''
+        creator = User.objects.create_user(username='session_creator', password='password', is_staff=False)
+        other_user = User.objects.create_user(username='other_user', password='password', is_staff=False)
+        staff_admin = User.objects.create_user(username='staff_admin', password='password', is_staff=True)
+
+        locked_session = create_new_session(creator)
+        locked_session.locked = True
+        locked_session.save()
+
+        # Locked session cannot be deleted by creator or staff in either DEBUG mode
+        with override_settings(DEBUG=True):
+            self.assertFalse(async_to_sync(delete_session)(locked_session.id, creator))
+            self.assertFalse(async_to_sync(delete_session)(locked_session.id, staff_admin))
+        locked_session.refresh_from_db()
+        self.assertFalse(locked_session.soft_delete)
+
+        with override_settings(DEBUG=False):
+            self.assertFalse(async_to_sync(delete_session)(locked_session.id, creator))
+            self.assertFalse(async_to_sync(delete_session)(locked_session.id, staff_admin))
+        locked_session.refresh_from_db()
+        self.assertFalse(locked_session.soft_delete)
+
+        # Non-owner non-staff cannot delete unlocked session
+        unlocked_session = create_new_session(creator)
+        with override_settings(DEBUG=True):
+            self.assertIsNone(async_to_sync(delete_session)(unlocked_session.id, other_user))
+        self.assertTrue(main.models.Session.objects.filter(id=unlocked_session.id).exists())
+
+        # Creator can soft-delete unlocked session when DEBUG=False
+        with override_settings(DEBUG=False):
+            self.assertTrue(async_to_sync(delete_session)(unlocked_session.id, creator))
+        unlocked_session.refresh_from_db()
+        self.assertTrue(unlocked_session.soft_delete)
+
+        # Staff admin can delete another user's unlocked session when DEBUG=True
+        admin_target_session = create_new_session(creator)
+        with override_settings(DEBUG=True):
+            self.assertTrue(async_to_sync(delete_session)(admin_target_session.id, staff_admin))
+        self.assertFalse(main.models.Session.objects.filter(id=admin_target_session.id).exists())

@@ -33,7 +33,7 @@
                         class="btn btn-outline-danger"
                         v-on:click = "reset_experiment()"
                         title="Reset session"
-                        v-bind:disabled="reconnecting || working || session.started===false || session.locked">
+                        v-bind:disabled="reconnecting || working || session_refreshing || session.started===false || session.locked">
                     Reset session <i class="far fa-trash-alt"></i>
                 </button>
             </div>
@@ -46,7 +46,7 @@
                         class="btn btn-outline-primary"
                         v-on:click = "next_period()"
                         title="Move to next period"
-                        v-bind:disabled="reconnecting || working || session.started===false || session.finished">
+                        v-bind:disabled="reconnecting || working || session_refreshing || session.started===false || session.finished">
                     <span v-html="move_to_next_period_text"></span>
                 </button>
             </div>

@@ -62,7 +62,7 @@
                                     class="btn btn-outline-danger btn-sm"
                                     v-on:click = "sendDeleteSession(s.id)"
                                     title = "Delete session and its data."
-                                    v-bind:disabled = "reconnecting || working">
+                                    v-bind:disabled = "reconnecting || working || sessions_refreshing || sessions_admin_refreshing">
                                 Delete <i class="fas fa-user-minus fa-xs"></i>  
                             </button>
                         </div>                        

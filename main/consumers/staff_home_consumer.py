@@ -178,11 +178,17 @@ def delete_session(id_, user):
             logger.warning("delete_session: invalid user")
             return
 
+        #check locked status and atomically delete/soft-delete only if unlocked
         if settings.DEBUG:
-            session.delete()
+            deleted_count, _ = Session.objects.filter(id=id_, locked=False).delete()
+            if deleted_count == 0:
+                logger.warning(f"delete_session: session {id_} is locked")
+                return False
         else:
-            session.soft_delete=True
-            session.save()
+            updated_count = Session.objects.filter(id=id_, locked=False).update(soft_delete=True)
+            if updated_count == 0:
+                logger.warning(f"delete_session: session {id_} is locked")
+                return False
 
         logger.info(f"Delete Session {id_}")
         return True

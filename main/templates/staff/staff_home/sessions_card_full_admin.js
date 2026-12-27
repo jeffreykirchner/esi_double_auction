@@ -1,7 +1,9 @@
 sendGetSessionsAdmin(){
     //get list of sessions
+    app.closeConfirmModal();
     app.working = true;
     app.sessions_full_admin_visible = true;
+    app.sessions_admin_refreshing = true;
     app.sendMessage("get_sessions_admin",{});
 },
 
@@ -9,6 +11,7 @@ takeGetSessionsAdmin(messageData){
     //process list of all sessions
     app.working = false;
     app.sessions_full_admin = messageData.sessions_admin;
+    app.sessions_admin_refreshing = false;
 },
 
 //sort by title

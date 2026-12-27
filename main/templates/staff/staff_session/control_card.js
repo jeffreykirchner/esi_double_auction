@@ -21,12 +21,24 @@ takeStartExperiment(messageData){
 /**reset experiment, remove all bids, asks and trades
 */
 reset_experiment(){
-    if (!confirm('Reset session? All bids and offers will be removed.')) {
+    if (app.reconnecting || app.working || app.session_refreshing || !app.session.started || app.session.locked) {
         return;
     }
 
-    app.working = true;
-    app.sendMessage("reset_experiment", {"sessionID" : app.sessionID});
+    app.showConfirmModal(
+        'Reset Session',
+        'Reset session? All bids and offers will be removed.',
+        'Reset',
+        'btn-outline-danger',
+        () => {
+            if (app.reconnecting || app.working || app.session_refreshing || !app.session.started || app.session.locked) {
+                return;
+            }
+
+            app.working = true;
+            app.sendMessage("reset_experiment", {"sessionID" : app.sessionID});
+        }
+    );
 },
 
 /** take reset experiment response
@@ -41,21 +53,47 @@ takeResetExperiment(messageData){
 /**advance to next period
 */
 next_period(){
-    if (app.session.current_period == app.session.parameter_set.number_of_periods)
-    {
-        if (!confirm('Complete experiment?')) {
+    if (app.reconnecting || app.working || app.session_refreshing || !app.session.started || app.session.finished) {
+        return;
+    }
+
+    var expectedPeriod = app.session.current_period;
+    var isFinalPeriod = app.session.current_period == app.session.parameter_set.number_of_periods;
+    var confirmCallback = () => {
+        if (app.reconnecting || app.working || app.session_refreshing || !app.session.started || app.session.finished) {
             return;
         }
+        if (app.session.current_period != expectedPeriod) {
+            return;
+        }
+        if ((app.session.current_period == app.session.parameter_set.number_of_periods) !== isFinalPeriod) {
+            return;
+        }
+
+        app.working = true;
+        app.sendMessage("next_period", {"sessionID" : app.sessionID});
+    };
+
+    if (isFinalPeriod)
+    {
+        app.showConfirmModal(
+            'Complete Experiment',
+            'Complete experiment?',
+            'Complete',
+            'btn-outline-primary',
+            confirmCallback
+        );
     }
     else
     {
-        if (!confirm('Advance to next period?')) {
-            return;
-        }
+        app.showConfirmModal(
+            'Advance Period',
+            'Advance to next period?',
+            'Advance',
+            'btn-outline-primary',
+            confirmCallback
+        );
     }
-
-    app.working = true;
-    app.sendMessage("next_period", {"sessionID" : app.sessionID});
 },
 
 /** take next period response
